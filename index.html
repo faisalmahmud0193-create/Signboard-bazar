@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>সাইনবোর্ড বাজার</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#9bd5e5;font-family:system-ui,"Noto Sans Bengali",sans-serif;touch-action:none}
+canvas{display:block;width:100vw;height:100vh}
+#intro{position:fixed;inset:0;background:linear-gradient(#244a55dd,#152b35ee);color:white;display:flex;align-items:center;justify-content:center;text-align:center;z-index:5}
+.panel{padding:24px 30px;border:2px solid #f5d78a;border-radius:20px;background:#263e39;box-shadow:0 8px 30px #0008;max-width:90%}
+h1{font-size:clamp(28px,6vw,48px);margin:0 0 8px;color:#ffe39a}.by{color:#fff;font-weight:700;margin:12px 0 22px}
+button{border:0;border-radius:14px;background:#f5c65e;color:#352817;font-weight:800;padding:12px 18px;font-size:16px}
+#hud{position:fixed;inset:10px 10px auto;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;color:#fff;text-shadow:1px 2px 3px #333}
+.tag{background:#173b35d9;border:1px solid #ffffff66;border-radius:12px;padding:8px 12px;font-weight:700}
+#controls{position:fixed;inset:auto 14px 14px;display:flex;justify-content:space-between;align-items:end;pointer-events:none}
+#stick{width:118px;height:118px;border-radius:50%;background:#183d3b66;border:2px solid #ffffffaa;position:relative;pointer-events:auto}
+#knob{position:absolute;width:48px;height:48px;border-radius:50%;background:#f7d37a;border:2px solid white;left:33px;top:33px}
+.actions{display:flex;gap:9px;align-items:end;pointer-events:auto;flex-wrap:wrap;justify-content:end;max-width:60%}
+.actions button{min-width:76px;padding:13px 10px;box-shadow:0 3px 8px #0005}
+#msg{position:fixed;left:50%;bottom:145px;transform:translateX(-50%);background:#163b35e8;color:white;border:1px solid #fff8;border-radius:12px;padding:10px 16px;max-width:85%;text-align:center;display:none}
+</style></head><body>
+<canvas id="game"></canvas>
+<div id="intro"><div class="panel"><h1>সাইনবোর্ড বাজার</h1><div>একটি ছোট্ট বাংলাদেশি বাজারের জীবন</div><div class="by">Created by Faisal Mahmud Emon</div><button onclick="startGame()">খেলা শুরু করো</button></div></div>
+<div id="hud"><div class="tag">📍 সাইনবোর্ড চত্বর</div><div class="tag" id="status">🚶 হাঁটছি</div></div>
+<div id="controls"><div id="stick"><div id="knob"></div></div><div class="actions"><button onclick="tea()">☕ চা খাই</button><button onclick="talk()">💬 কথা</button><button onclick="action()">👊 অ্যাকশন</button></div></div>
+<div id="msg"></div>
+<script>
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+let W,H,scale=1,started=false,teaCount=0,player={x:520,y:470,r:15,speed:2.5},joy={x:0,y:0},npcs=[],camera={x:0,y:0};
+const shops=[{x:180,y:170,w:180,h:115,name:'খোকন টি স্টল',roof:'#b74d35'},{x:390,y:170,w:180,h:115,name:'সংকর টি স্টল',roof:'#326b8b'}];
+function resize(){W=c.width=innerWidth*devicePixelRatio;H=c.height=innerHeight*devicePixelRatio;scale=devicePixelRatio;ctx.setTransform(scale,0,0,scale,0,0);W=innerWidth;H=innerHeight}
+addEventListener('resize',resize);resize();
+for(let i=0;i<13;i++)npcs.push({x:100+Math.random()*850,y:340+Math.random()*380,dx:Math.random()*2-1,dy:Math.random()*2-1,t:Math.random()*100,name:['রহিম','করিম','সুমন','জসিম','বাবুল','মিতা','শফিক','রুবেল'][i%8],color:['#d76c4f','#477fa5','#e0b64f','#6b9b63'][i%4],angry:0,alive:true});
+function startGame(){started=true;document.getElementById('intro').style.display='none';loop()}
+function msg(t){let m=document.getElementById('msg');m.textContent=t;m.style.display='block';clearTimeout(window.mt);window.mt=setTimeout(()=>m.style.display='none',2600)}
+function round(x,y,w,h,r,col){ctx.fillStyle=col;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function drawShop(s){let x=s.x-camera.x,y=s.y-camera.y;
+ ctx.fillStyle='#76513a';ctx.fillRect(x,y+35,s.w,s.h-35);
+ ctx.fillStyle=s.roof;ctx.beginPath();ctx.moveTo(x-10,y+40);ctx.lineTo(x+20,y);ctx.lineTo(x+s.w-15,y);ctx.lineTo(x+s.w+10,y+40);ctx.closePath();ctx.fill();
+ ctx.fillStyle='#f6e7bf';ctx.fillRect(x+15,y+48,s.w-30,29);
+ ctx.fillStyle='#31271d';ctx.font='bold 15px sans-serif';ctx.textAlign='center';ctx.fillText(s.name,x+s.w/2,y+68);
+ ctx.fillStyle='#3b2a20';ctx.fillRect(x+25,y+85,s.w-50,9);
+ ctx.fillStyle='#e7c18a';ctx.fillRect(x+10,y+s.h-12,s.w-20,12);
+}
+function person(x,y,color,name,isPlayer=false){let sx=x-camera.x,sy=y-camera.y;
+ ctx.fillStyle='#0003';ctx.beginPath();ctx.ellipse(sx,sy+13,13,5,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#3b2b20';ctx.beginPath();ctx.arc(sx,sy-12,8,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(sx-9,sy-5,18,23,6);ctx.fill();
+ ctx.fillStyle='#e7b48d';ctx.beginPath();ctx.arc(sx,sy-13,6,0,Math.PI*2);ctx.fill();
+ if(isPlayer){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(sx,sy+3,15,0,Math.PI*2);ctx.stroke()}
+}
+function draw(){ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='#8ecb86';ctx.fillRect(0,0,W,H);
+ // dusty market road and square
+ ctx.fillStyle='#c8ad82';ctx.fillRect(-camera.x,300-camera.y,1300,250);
+ ctx.fillStyle='#b99b70';ctx.fillRect(0-camera.x,360-camera.y,1300,110);
+ // road edges
+ ctx.fillStyle='#6b9b62';for(let i=0;i<18;i++){let x=i*85-camera.x;ctx.beginPath();ctx.arc(x,290-camera.y,20,0,Math.PI*2);ctx.fill()}
+ // plaza sign
+ round(640-camera.x,75-camera.y,270,70,8,'#315744');ctx.fillStyle='#f9efcf';ctx.textAlign='center';ctx.font='bold 22px sans-serif';ctx.fillText('সাইনবোর্ড চত্বর',775-camera.x,104-camera.y);ctx.font='15px sans-serif';ctx.fillText('বাগেরহাট',775-camera.x,129-camera.y);
+ shops.forEach(drawShop);
+ // tea tables / stools
+ for(let i=0;i<4;i++){let x=210+i*75-camera.x,y=320-camera.y;ctx.fillStyle='#70472c';ctx.fillRect(x,y,40,7);ctx.fillRect(x+5,y+7,5,18);ctx.fillRect(x+30,y+7,5,18);ctx.fillStyle='#fff2cf';ctx.beginPath();ctx.arc(x+20,y-3,5,0,7);ctx.fill()}
+ // bicycle
+ ctx.strokeStyle='#344b50';ctx.lineWidth=3;ctx.beginPath();ctx.arc(850-camera.x,390-camera.y,16,0,7);ctx.arc(895-camera.x,390-camera.y,16,0,7);ctx.moveTo(850-camera.x,390-camera.y);ctx.lineTo(870-camera.x,365-camera.y);ctx.lineTo(895-camera.x,390-camera.y);ctx.lineTo(875-camera.x,390-camera.y);ctx.stroke();
+ npcs.forEach(n=>{if(n.alive) person(n.x,n.y,n.color,n.name)});person(player.x,player.y,'#245c9b','তুমি',true);
+ ctx.fillStyle='#59442c';ctx.font='13px sans-serif';ctx.textAlign='center';ctx.fillText('বাজারে স্বাগতম!',W/2, H-18);
+}
+function loop(){if(!started)return;
+ player.x+=joy.x*player.speed;player.y+=joy.y*player.speed;
+ player.x=Math.max(25,Math.min(1250,player.x));player.y=Math.max(120,Math.min(680,player.y));
+ npcs.forEach(n=>{n.t++;if(n.angry>0){let a=Math.atan2(n.y-player.y,n.x-player.x);n.x+=Math.cos(a)*1.8;n.y+=Math.sin(a)*1.8;n.angry--}
+ else {if(n.t%70===0){n.dx=Math.random()*2-1;n.dy=Math.random()*2-1}n.x+=n.dx*.55;n.y+=n.dy*.55}
+ n.x=Math.max(30,Math.min(1250,n.x));n.y=Math.max(300,Math.min(680,n.y));});
+ camera.x=Math.max(0,Math.min(1300-W,player.x-W/2));camera.y=Math.max(0,Math.min(760-H,player.y-H/2));
+ draw();requestAnimationFrame(loop)}
+function nearest(){return npcs.filter(n=>n.alive).sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y))[0]}
+function talk(){let n=nearest();if(!n){msg('এখানে কথা বলার মতো কেউ নেই।');return}if(Math.hypot(n.x-player.x,n.y-player.y)<95)msg(n.name+': আসসালামু আলাইকুম ভাই! বাজারে কেমন আছেন?');else msg('কাছাকাছি কোনো মানুষ নেই।')}
+function tea(){let s=shops.find(s=>Math.hypot(player.x-(s.x+s.w/2),player.y-(s.y+s.h))<170);if(s){teaCount++;document.getElementById('status').textContent='☕ চা খাওয়া: '+teaCount;msg(s.name+'-এ বসে এক কাপ গরম চা খেলেন!');}else msg('চা খেতে খোকন টি স্টল অথবা সংকর টি স্টলের কাছে যান।')}
+function action(){let n=nearest();if(!n){msg('কাছাকাছি কেউ নেই।');return}if(Math.hypot(n.x-player.x,n.y-player.y)<90){n.alive=false;msg(n.name+' আর লড়াই করতে পারছে না।');}else msg('কাছাকাছি কেউ নেই।')}
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');let active=false;
+function moveStick(e){let r=stick.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2),y=(e.clientY-r.top-r.height/2),d=Math.hypot(x,y),max=37;if(d>max){x=x/d*max;y=y/d*max}joy.x=x/max;joy.y=y/max;knob.style.left=(33+x)+'px';knob.style.top=(33+y)+'px'}
+stick.addEventListener('pointerdown',e=>{active=true;stick.setPointerCapture(e.pointerId);moveStick(e)});
+stick.addEventListener('pointermove',e=>{if(active)moveStick(e)});
+function stop(){active=false;joy.x=joy.y=0;knob.style.left='33px';knob.style.top='33px'}
+stick.addEventListener('pointerup',stop);stick.addEventListener('pointercancel',stop);
+</script></body></html>
